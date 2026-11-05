@@ -1,0 +1,46 @@
+name: Kirim email terjadwal
+
+# 20:07-02:52 WIB, tiap 15 menit. Satu putaran = paling banyak satu email.
+# Di luar jam ini tidak ada yang jalan, supaya menit gratis GitHub Actions tidak habis.
+on:
+  schedule:
+    - cron: '7,22,37,52 13-19 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: kirim
+  cancel-in-progress: false
+
+jobs:
+  kirim:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+
+      - name: Ada yang jatuh tempo?
+        id: due
+        run: node worker.js --due
+        env:
+          QUEUE_KEY: ${{ secrets.QUEUE_KEY }}
+
+      - name: Pasang dependensi
+        if: steps.due.outputs.due == 'yes'
+        run: npm install --omit=dev --no-audit --no-fund
+
+      - name: Kirim satu email
+        if: steps.due.outputs.due == 'yes'
+        run: |
+          git config user.name "remada-bot"
+          git config user.email "remada-bot@users.noreply.github.com"
+          node worker.js
+        env:
+          QUEUE_KEY: ${{ secrets.QUEUE_KEY }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
