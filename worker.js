@@ -279,6 +279,17 @@ async function round() {
 
 async function main() {
   if (!KEY) throw new Error('secret QUEUE_KEY belum diisi di GitHub');
+  if (process.argv[2] === '--check') {
+    // Uji sambungan dari server GitHub: login SMTP & IMAP Hostinger + izin push. Tidak mengirim email apa pun.
+    const s = senderOf({ sender: { email: process.env.CHECK_EMAIL, smtp: { host: 'smtp.hostinger.com', port: 465, secure: true }, imap: { host: 'imap.hostinger.com', port: 993, secure: true } } });
+    const nodemailer = require('nodemailer');
+    await nodemailer.createTransport({ host: s.smtp.host, port: s.smtp.port, secure: true, auth: { user: s.email, pass: s.pass } }).verify();
+    log('Login SMTP Hostinger berhasil (tidak ada email dikirim).');
+    await withImap(s, async (c) => log(`Login IMAP berhasil, folder Sent: ${await sentFolder(c)}`));
+    git(['push', '--dry-run']);
+    log('Izin push ke repo: OK.');
+    return;
+  }
   if (process.argv[2] === '--due') {
     const q = readQueue();
     const res = readResults();
