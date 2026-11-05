@@ -6,6 +6,11 @@ on:
   schedule:
     - cron: '7,22,37,52 13-19 * * *'
   workflow_dispatch:
+    inputs:
+      cek:
+        description: 'Isi alamat email untuk uji login SMTP/IMAP saja (tidak mengirim email)'
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -25,7 +30,18 @@ jobs:
         with:
           node-version: 22
 
+      - name: Uji sambungan (tanpa kirim)
+        if: github.event.inputs.cek != ''
+        run: |
+          npm install --omit=dev --no-audit --no-fund
+          node worker.js --check
+        env:
+          QUEUE_KEY: ${{ secrets.QUEUE_KEY }}
+          SMTP_PASS: ${{ secrets.SMTP_PASS }}
+          CHECK_EMAIL: ${{ github.event.inputs.cek }}
+
       - name: Ada yang jatuh tempo?
+        if: github.event.inputs.cek == ''
         id: due
         run: node worker.js --due
         env:
