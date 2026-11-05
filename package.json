@@ -1,0 +1,11 @@
+{
+  "name": "remada-outreach-cloud",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pengirim malam Remada Outreach: mengirim email yang sudah disetujui di jam kerja buyer, satu per satu.",
+  "main": "worker.js",
+  "dependencies": {
+    "imapflow": "1.7.8",
+    "nodemailer": "7.0.13"
+  }
+}
