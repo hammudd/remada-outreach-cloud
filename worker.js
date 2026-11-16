@@ -98,6 +98,11 @@ async function buildRaw(item, now) {
     to: item.toName ? { name: item.toName, address: item.to } : item.to,
     subject: item.subject,
     text: item.text,
+    // Email berfoto (FU balasan): versi HTML + foto inline. Email biasa tetap teks polos.
+    ...(item.html ? { html: item.html } : {}),
+    ...(item.attachments && item.attachments.length
+      ? { attachments: item.attachments.map((a) => ({ filename: a.filename, cid: a.cid, contentType: a.contentType, content: a.content, encoding: 'base64' })) }
+      : {}),
     messageId: item.messageId,
     inReplyTo: item.inReplyTo || undefined,
     references: item.references && item.references.length ? item.references : undefined,
@@ -156,8 +161,15 @@ async function hasReply(item) {
   return withImap(s, async (c) => {
     const lock = await c.getMailboxLock('INBOX');
     try {
-      const hits = await c.search({ from: item.to, since: new Date(item.replyCheckSince) });
-      return Array.isArray(hits) && hits.length > 0;
+      const since = new Date(item.replyCheckSince);
+      const hits = await c.search({ from: item.to, since }, { uid: true });
+      if (!Array.isArray(hits) || !hits.length) return false;
+      // SINCE di IMAP hanya per tanggal: cek jam persisnya, supaya email buyer sebelum balasan lu di hari yang sama tidak dihitung.
+      for await (const m of c.fetch(hits.join(','), { uid: true, internalDate: true, envelope: true }, { uid: true })) {
+        const t = m.internalDate || m.envelope?.date;
+        if (!t || new Date(t) > since) return true;
+      }
+      return false;
     } finally {
       lock.release();
     }
